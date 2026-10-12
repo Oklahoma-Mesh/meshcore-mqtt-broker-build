@@ -19,6 +19,8 @@ jobs:
   build:
     runs-on: docker
     steps:
+      - uses: actions/checkout@v4 # this repo (docker/)
+
       - name: Find upstream commit, skip if already built
         id: check
         env:
@@ -45,6 +47,9 @@ jobs:
           REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
           TAG: ${{ steps.check.outputs.tag }}
         run: |
+          # Upstream ships no Dockerfile; ours (docker/) is the one used on LXC 301 before the move.
+          cp docker/Dockerfile src/Dockerfile
+          cp docker/dockerignore src/.dockerignore
           docker build --pull -t "$IMAGE:$TAG" src
           echo "$REGISTRY_TOKEN" | docker login git.witgaming.net -u tyler --password-stdin
           docker push "$IMAGE:$TAG"
