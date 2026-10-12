@@ -2,7 +2,7 @@
 # no image) and pushes them to git.witgaming.net/tyler/meshcore-mqtt-broker:<commit UTC yyyymmddHHMMSS>-<sha7>.
 # Runs daily; only builds when upstream's main has a commit we haven't built yet.
 # Deployment is NOT automatic: Flux (kubes repo, approval/) commits the new tag to the branch
-# updates/meshcore-mqtt-broker and emails; merging that branch deploys it.
+# updates/approval and emails; merging that branch deploys it.
 name: build
 on:
   schedule:
