@@ -1,6 +1,9 @@
 # Builds container images of https://github.com/michaelhart/meshcore-mqtt-broker (upstream ships
-# no image) and pushes them to git.witgaming.net/tyler/meshcore-mqtt-broker:<commit UTC yyyymmddHHMMSS>-<sha7>.
-# Runs daily; only builds when upstream's main has a commit we haven't built yet.
+# no image) with patches/*.patch applied, and pushes them to
+# git.witgaming.net/tyler/meshcore-mqtt-broker:<UTC yyyymmddHHMMSS>-<upstream sha7>. The timestamp is the
+# later of upstream's commit and this repo's, so a new upstream commit or a change here (Dockerfile,
+# patches) gives a newer tag, which is what the kubes ImagePolicy orders by.
+# Runs daily; only builds when that tag hasn't been built yet.
 # Deployment is NOT automatic: Flux (kubes repo, approval/) commits the new tag to the branch
 # updates/approval and emails; merging that branch deploys it.
 name: build
@@ -27,11 +30,15 @@ jobs:
           REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
         run: |
           git clone --quiet --branch main "$UPSTREAM" src
+          RECIPE_TS=$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d%H%M%S)
           cd src
           SHA=$(git rev-parse --short=7 HEAD)
           TS=$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d%H%M%S)
+          [ "$RECIPE_TS" -gt "$TS" ] && TS=$RECIPE_TS
           TAG="$TS-$SHA"
-          echo "upstream main = $SHA ($TAG): $(git log -1 --format=%s)"
+          echo "upstream main = $SHA: $(git log -1 --format=%s); tag $TAG"
+          # A patch that no longer applies fails the build here, before anything is pushed.
+          for p in ../patches/*.patch; do [ -e "$p" ] && git apply --verbose "$p"; done
           if curl -sf -u "tyler:$REGISTRY_TOKEN" "https://git.witgaming.net/v2/tyler/meshcore-mqtt-broker/manifests/$TAG" \
                -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json' -o /dev/null; then
             echo "already built: $TAG"

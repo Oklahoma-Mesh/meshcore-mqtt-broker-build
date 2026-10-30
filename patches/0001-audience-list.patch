@@ -1,0 +1,34 @@
+diff --git a/src/server.ts b/src/server.ts
+index 10dd549..ca260e4 100644
+--- a/src/server.ts
++++ b/src/server.ts
+@@ -16,7 +16,10 @@ const subscriberConfig = loadSubscriberConfig();
+ 
+ const WS_PORT = mqttConfig.wsPort;
+ const HOST = mqttConfig.host;
+-const EXPECTED_AUDIENCE = mqttConfig.expectedAudience;
++// AUTH_EXPECTED_AUDIENCE may list several audiences, comma-separated: one broker
++// reachable under more than one hostname. Empty skips the check.
++const EXPECTED_AUDIENCES = (mqttConfig.expectedAudience || '').split(',').map((a) => a.trim()).filter(Boolean);
++const EXPECTED_AUDIENCE = EXPECTED_AUDIENCES.join(', ');
+ 
+ // Helper function to validate IATA airport codes
+ function isValidIATACode(code: string): boolean {
+@@ -218,7 +221,7 @@ aedes.authenticate = async (client, username, password, callback) => {
+     }
+     
+     // Validate audience claim if configured
+-    if (EXPECTED_AUDIENCE && tokenPayload.aud !== EXPECTED_AUDIENCE) {
++    if (EXPECTED_AUDIENCES.length > 0 && !(typeof tokenPayload.aud === 'string' && EXPECTED_AUDIENCES.includes(tokenPayload.aud))) {
+       console.log(`${logPrefix} [AUTH] ✗ Invalid audience: ${tokenPayload.aud} (expected: ${EXPECTED_AUDIENCE})`);
+       callback(null, false);
+       return;
+@@ -978,7 +981,7 @@ httpServer.listen(WS_PORT, HOST, () => {
+   console.log('     Validation:');
+   console.log('       - origin_id must match authenticated public key');
+   if (EXPECTED_AUDIENCE) {
+-    console.log(`       - Token audience must be: ${EXPECTED_AUDIENCE}`);
++    console.log(`       - Token audience must be one of: ${EXPECTED_AUDIENCE}`);
+   }
+   console.log('');
+   console.log('Ready to accept connections...');
