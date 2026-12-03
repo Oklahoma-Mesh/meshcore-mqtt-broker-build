@@ -15,3 +15,8 @@ publishes no image.
   fails the build, so nothing unpatched is pushed.
 - A new image is not deployed automatically: the production broker moves to a new tag only after a
   maintainer approves it.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). Copyright © 2026 Oklahoma Mesh. This covers the build recipe and patch in this
+repository; the broker itself is michaelhart/meshcore-mqtt-broker, under its own MIT licence.
