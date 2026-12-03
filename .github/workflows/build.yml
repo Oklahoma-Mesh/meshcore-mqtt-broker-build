@@ -1,34 +1,40 @@
 # Builds container images of https://github.com/michaelhart/meshcore-mqtt-broker (upstream ships
 # no image) with patches/*.patch applied, and pushes them to
-# git.witgaming.net/tyler/meshcore-mqtt-broker:<UTC yyyymmddHHMMSS>-<upstream sha7>. The timestamp is the
+# ghcr.io/<owner>/meshcore-mqtt-broker:<UTC yyyymmddHHMMSS>-<upstream sha7>. The timestamp is the
 # later of upstream's commit and this repo's, so a new upstream commit or a change here (Dockerfile,
-# patches) gives a newer tag, which is what the kubes ImagePolicy orders by.
-# Runs daily; only builds when that tag hasn't been built yet.
-# Deployment is NOT automatic: Flux (kubes repo, approval/) commits the new tag to the branch
-# updates/approval and emails; merging that branch deploys it.
+# patches) gives a newer tag.
+# Runs daily; only builds when that tag hasn't been built yet. Pull requests build without pushing.
 name: build
 on:
   schedule:
     - cron: '23 10 * * *'
   workflow_dispatch:
+  pull_request:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 env:
   UPSTREAM: https://github.com/michaelhart/meshcore-mqtt-broker.git
-  IMAGE: git.witgaming.net/tyler/meshcore-mqtt-broker
 
 jobs:
   build:
-    runs-on: docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
     steps:
-      - uses: actions/checkout@v4 # this repo (docker/)
+      - uses: actions/checkout@v4 # this repo (docker/, patches/)
 
       - name: Find upstream commit, skip if already built
         id: check
         env:
-          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/meshcore-mqtt-broker"
           git clone --quiet --branch main "$UPSTREAM" src
           RECIPE_TS=$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d%H%M%S)
           cd src
@@ -39,26 +45,35 @@ jobs:
           echo "upstream main = $SHA: $(git log -1 --format=%s); tag $TAG"
           # A patch that no longer applies fails the build here, before anything is pushed.
           for p in ../patches/*.patch; do [ -e "$p" ] && git apply --verbose "$p"; done
-          if curl -sf -u "tyler:$REGISTRY_TOKEN" "https://git.witgaming.net/v2/tyler/meshcore-mqtt-broker/manifests/$TAG" \
-               -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json' -o /dev/null; then
-            echo "already built: $TAG"
-            echo "build=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "build=true" >> "$GITHUB_OUTPUT"
+          BUILD=true
+          if [ "${{ github.event_name }}" != pull_request ]; then
+            echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+            if docker manifest inspect "$IMAGE:$TAG" >/dev/null 2>&1; then
+              echo "already built: $TAG"
+              BUILD=false
+            fi
           fi
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
 
-      - name: Build and push
+      - name: Build
         if: steps.check.outputs.build == 'true'
         env:
-          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+          IMAGE: ${{ steps.check.outputs.image }}
           TAG: ${{ steps.check.outputs.tag }}
         run: |
-          # Upstream ships no Dockerfile; ours (docker/) is the one used on LXC 301 before the move.
+          # Upstream ships no Dockerfile; docker/ holds ours.
           cp docker/Dockerfile src/Dockerfile
           cp docker/dockerignore src/.dockerignore
           docker build --pull -t "$IMAGE:$TAG" src
-          echo "$REGISTRY_TOKEN" | docker login git.witgaming.net -u tyler --password-stdin
+
+      - name: Push
+        if: steps.check.outputs.build == 'true' && github.event_name != 'pull_request'
+        env:
+          IMAGE: ${{ steps.check.outputs.image }}
+          TAG: ${{ steps.check.outputs.tag }}
+        run: |
           docker push "$IMAGE:$TAG"
-          docker logout git.witgaming.net
+          docker logout ghcr.io
           echo "pushed $IMAGE:$TAG"
