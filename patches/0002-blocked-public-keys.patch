@@ -1,0 +1,44 @@
+diff --git a/src/server.ts b/src/server.ts
+index ca260e4..262a187 100644
+--- a/src/server.ts
++++ b/src/server.ts
+@@ -20,6 +20,16 @@ const HOST = mqttConfig.host;
+ // reachable under more than one hostname. Empty skips the check.
+ const EXPECTED_AUDIENCES = (mqttConfig.expectedAudience || '').split(',').map((a) => a.trim()).filter(Boolean);
+ const EXPECTED_AUDIENCE = EXPECTED_AUDIENCES.join(', ');
++// BLOCKED_PUBLIC_KEYS lists publisher public keys (64 hex characters, comma-separated, any case)
++// whose logins are refused. Entries that are not a public key are ignored with a warning.
++const BLOCKED_PUBLIC_KEYS = new Set<string>();
++for (const entry of (process.env.BLOCKED_PUBLIC_KEYS || '').split(',').map((k) => k.trim().toUpperCase()).filter(Boolean)) {
++  if (/^[0-9A-F]{64}$/.test(entry)) {
++    BLOCKED_PUBLIC_KEYS.add(entry);
++  } else {
++    console.warn(`[CONFIG] Ignoring BLOCKED_PUBLIC_KEYS entry that is not a 64-character hex public key: ${entry.substring(0, 8)}...`);
++  }
++}
+ 
+ // Helper function to validate IATA airport codes
+ function isValidIATACode(code: string): boolean {
+@@ -200,6 +210,12 @@ aedes.authenticate = async (client, username, password, callback) => {
+       return;
+     }
+ 
++    if (BLOCKED_PUBLIC_KEYS.has(publicKey)) {
++      console.log(`[O:${publicKey.substring(0, 8)}] [AUTH] ✗ Public key is blocked (BLOCKED_PUBLIC_KEYS)`);
++      callback(null, false);
++      return;
++    }
++
+     if (!passwordStr || passwordStr.length === 0) {
+       console.log(`${logPrefix} [AUTH] ✗ No password provided`);
+       callback(null, false);
+@@ -983,6 +999,9 @@ httpServer.listen(WS_PORT, HOST, () => {
+   if (EXPECTED_AUDIENCE) {
+     console.log(`       - Token audience must be one of: ${EXPECTED_AUDIENCE}`);
+   }
++  if (BLOCKED_PUBLIC_KEYS.size > 0) {
++    console.log(`       - Blocked public keys: ${BLOCKED_PUBLIC_KEYS.size}`);
++  }
+   console.log('');
+   console.log('Ready to accept connections...');
+ });
