@@ -1,8 +1,8 @@
 diff --git a/src/server.ts b/src/server.ts
-index 10dd549..ca260e4 100644
+index d7e69a6..07cd581 100644
 --- a/src/server.ts
 +++ b/src/server.ts
-@@ -16,7 +16,10 @@ const subscriberConfig = loadSubscriberConfig();
+@@ -58,7 +58,10 @@ const publisherLimits = loadPublisherLimitsConfig();
  
  const WS_PORT = mqttConfig.wsPort;
  const HOST = mqttConfig.host;
@@ -11,19 +11,19 @@ index 10dd549..ca260e4 100644
 +// reachable under more than one hostname. Empty skips the check.
 +const EXPECTED_AUDIENCES = (mqttConfig.expectedAudience || '').split(',').map((a) => a.trim()).filter(Boolean);
 +const EXPECTED_AUDIENCE = EXPECTED_AUDIENCES.join(', ');
+ // Tokens issued further ahead than this are counted as from a device whose clock runs ahead
+ const CLOCK_AHEAD_SECONDS = 300;
  
- // Helper function to validate IATA airport codes
- function isValidIATACode(code: string): boolean {
-@@ -218,7 +221,7 @@ aedes.authenticate = async (client, username, password, callback) => {
-     }
-     
-     // Validate audience claim if configured
--    if (EXPECTED_AUDIENCE && tokenPayload.aud !== EXPECTED_AUDIENCE) {
-+    if (EXPECTED_AUDIENCES.length > 0 && !(typeof tokenPayload.aud === 'string' && EXPECTED_AUDIENCES.includes(tokenPayload.aud))) {
-       console.log(`${logPrefix} [AUTH] ✗ Invalid audience: ${tokenPayload.aud} (expected: ${EXPECTED_AUDIENCE})`);
-       callback(null, false);
-       return;
-@@ -978,7 +981,7 @@ httpServer.listen(WS_PORT, HOST, () => {
+@@ -340,7 +343,7 @@ function logIn(client: BrokerClient, usernameStr: string, passwordStr: string):
+   }
+ 
+   // Validate audience claim if configured
+-  if (EXPECTED_AUDIENCE && payload.aud !== EXPECTED_AUDIENCE) {
++  if (EXPECTED_AUDIENCES.length > 0 && !(typeof payload.aud === 'string' && EXPECTED_AUDIENCES.includes(payload.aud))) {
+     recordFailedLogin(stream);
+     return reject(`Invalid audience for ${publicKey.substring(0, 8)}: ${printable(payload.aud, 80)} (expected: ${EXPECTED_AUDIENCE})`);
+   }
+@@ -909,7 +912,7 @@ httpServer.listen(WS_PORT, HOST, () => {
    console.log('     Validation:');
    console.log('       - origin_id must match authenticated public key');
    if (EXPECTED_AUDIENCE) {
@@ -31,4 +31,4 @@ index 10dd549..ca260e4 100644
 +    console.log(`       - Token audience must be one of: ${EXPECTED_AUDIENCE}`);
    }
    console.log('');
-   console.log('Ready to accept connections...');
+   console.log('Limits per client address (IPv6 per /64):');
