@@ -13,9 +13,11 @@ publishes no image.
   accepts observers signed for `mqtt.tulsa-mesh.com` and `mqtt.oklahomamesh.org`. A single value works as
   before. Candidate for an upstream PR; drop the patch if upstream takes it. A patch that stops applying
   fails the build, so nothing unpatched is pushed.
-- `patches/0002-blocked-public-keys.patch`: `BLOCKED_PUBLIC_KEYS` takes a comma-separated list of observer
-  public keys (64 hex characters, any case) whose logins the broker refuses. Unset or empty blocks nobody.
-  Applies on top of the audience-list patch.
+- Blocking observers needs no patch any more: since December 2026 upstream reads a blocklist file
+  (`BLOCKLIST_PATH`, default `/data/blocklist.txt`, one public key, address or range per line). The
+  `BLOCKED_PUBLIC_KEYS` setting from the old `0002` patch is gone, and images from this build ignore it.
+- `docker/Dockerfile` compiles the broker and runs upstream's tests during the build, so a failing test
+  stops the image from being pushed.
 - A new image is not deployed automatically: the production broker moves to a new tag only after a
   maintainer approves it.
 
