@@ -1,0 +1,32 @@
+diff --git a/src/topics.ts b/src/topics.ts
+index df32394..e0d8175 100644
+--- a/src/topics.ts
++++ b/src/topics.ts
+@@ -11,6 +11,8 @@ export const ALLOWED_PUBLISHER_SUBTOPICS = new Set([
+   'status',
+   'raw',
+   'serial/responses',
++  // Observers that report the repeaters they hear (CoreScope reads these)
++  'neighbors',
+ ]);
+ 
+ /** A publish topic that passed every check */
+diff --git a/test/topics.test.ts b/test/topics.test.ts
+index c6ec2a1..d27418b 100644
+--- a/test/topics.test.ts
++++ b/test/topics.test.ts
+@@ -35,6 +35,14 @@ describe('checkPublishTopic', () => {
+     );
+   });
+ 
++  it('accepts neighbors reports', () => {
++    assert.deepEqual(
++      checkPublishTopic(`meshcore/SEA/${KEY}/neighbors`, KEY),
++      { topic: `meshcore/SEA/${KEY}/neighbors`, location: 'SEA', subtopic: 'neighbors' },
++    );
++    assert.equal(typeof checkPublishTopic(`meshcore/SEA/${KEY}/neighbors/extra`, KEY), 'string');
++  });
++
+   it('rejects any subtopic outside packets, status, raw, and serial/responses', () => {
+     for (const subtopic of [
+       'internal',
