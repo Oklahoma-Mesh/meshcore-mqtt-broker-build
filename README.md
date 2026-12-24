@@ -13,6 +13,10 @@ publishes no image.
   accepts observers signed for `mqtt.tulsa-mesh.com` and `mqtt.oklahomamesh.org`. A single value works as
   before. Candidate for an upstream PR; drop the patch if upstream takes it. A patch that stops applying
   fails the build, so nothing unpatched is pushed.
+- `patches/0002-allow-neighbors.patch`: publishers may publish to `meshcore/{IATA}/{KEY}/neighbors`.
+  Since the December 2026 rework upstream refuses every subtopic outside its list and ends the session,
+  which disconnects observers that send neighbor reports (openHop repeaters do) on every report, and
+  CoreScope stops receiving the reports. Drop the patch if upstream adds the subtopic.
 - Blocking observers needs no patch any more: since December 2026 upstream reads a blocklist file
   (`BLOCKLIST_PATH`, default `/data/blocklist.txt`, one public key, address or range per line). The
   `BLOCKED_PUBLIC_KEYS` setting from the old `0002` patch is gone, and images from this build ignore it.
